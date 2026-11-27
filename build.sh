@@ -6,7 +6,7 @@ mkdir -p w/assets w/res/drawable w/src w/classes
 cp index.html app.js style.css manifest.webmanifest icon-192.png icon-512.png w/assets/
 cp icon-512.png w/res/drawable/icon.png
 sed -i '/serviceWorker.*register/d' w/assets/app.js
-echo '#exp{display:none}' >> w/assets/style.css
+echo '#exp{display:none} #quit{display:block!important}' >> w/assets/style.css
 cp AndroidManifest.xml w/
 cp MainActivity.java w/src/
 cd w

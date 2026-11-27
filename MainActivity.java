@@ -44,7 +44,14 @@ public class MainActivity extends Activity {
       }
       /* منع مغادرة التطبيق إلى أي صفحة أخرى */
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-        return r.isForMainFrame() && !r.getUrl().toString().startsWith(BASE);
+        String url = r.getUrl().toString();
+        /* زر الخروج في لوحة الوالدين (بعد إدخال الرمز) */
+        if (r.isForMainFrame() && url.equals(BASE + "exit-app")) {
+          try { stopLockTask(); } catch (Exception e) { }
+          finishAndRemoveTask();
+          return true;
+        }
+        return r.isForMainFrame() && !url.startsWith(BASE);
       }
     });
     web.setWebChromeClient(new WebChromeClient() {

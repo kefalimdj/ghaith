@@ -265,8 +265,10 @@ function parent() {
   const tab = view.tab || 'videos';
   const tabs = [['videos','الفيديوهات'],['sug','💡 مقترحة'],['cats','الأقسام'],['time','الوقت'],['log','السجل'],['more','إعدادات']];
   $('#screen').innerHTML = `<header><h1>لوحة الوالدين</h1><button class="primary" id="exit">خروج</button></header>
+    <button class="danger" id="quit" style="display:none;width:100%;margin-bottom:14px">🚪 الخروج من التطبيق</button>
     <nav class="tabs">${tabs.map(([k,n]) => `<button data-tab="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</nav><div id="body"></div>`;
   $('#exit').onclick = () => go('home');
+  $('#quit').onclick = () => { save(); location.href = 'exit-app'; };  /* يعمل في نسخة APK فقط */
   $('#screen').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go('parent', {tab:b.dataset.tab}));
   ({videos:tabVideos, sug:tabSuggested, cats:tabCats, time:tabTime, log:tabLog, more:tabMore})[tab]($('#body'));
 }
