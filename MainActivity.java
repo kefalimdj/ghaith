@@ -2,12 +2,17 @@ package com.ghaith.world;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.*;
+import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 
@@ -47,8 +52,12 @@ public class MainActivity extends Activity {
         String url = r.getUrl().toString();
         /* زر الخروج في لوحة الوالدين (بعد إدخال الرمز) */
         if (r.isForMainFrame() && url.equals(BASE + "exit-app")) {
-          try { stopLockTask(); } catch (Exception e) { }
-          finishAndRemoveTask();
+          leave();
+          return true;
+        }
+        /* زر 🚪 في واجهة الطفل: لا يخرج إلا ببصمة مسجلة في الهاتف */
+        if (r.isForMainFrame() && url.equals(BASE + "bio-exit")) {
+          fingerprint();
           return true;
         }
         return r.isForMainFrame() && !url.startsWith(BASE);
@@ -76,6 +85,41 @@ public class MainActivity extends Activity {
         try { startLockTask(); } catch (Exception e) { }
       }
     }, 1500);
+  }
+
+  private void leave() {
+    try { stopLockTask(); } catch (Exception e) { }
+    finishAndRemoveTask();
+  }
+
+  private void say(CharSequence text) {
+    Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+  }
+
+  private void fingerprint() {
+    if (Build.VERSION.SDK_INT < 28) {
+      say("البصمة غير متاحة. استعمل الرمز ثم زر الخروج.");
+      return;
+    }
+    try {
+      new BiometricPrompt.Builder(this)
+          .setTitle("خروج الوالدين")
+          .setDescription("ضع إصبعك على مستشعر البصمة")
+          .setNegativeButton("إلغاء", getMainExecutor(), new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface dialog, int which) { }
+          })
+          .build()
+          .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+              leave();
+            }
+            @Override public void onAuthenticationError(int code, CharSequence message) {
+              say(message + "\nيمكنك استعمال الرمز ثم زر الخروج.");
+            }
+          });
+    } catch (Exception e) {
+      say("تعذر تشغيل البصمة. استعمل الرمز ثم زر الخروج.");
+    }
   }
 
   @Override protected void onActivityResult(int request, int result, Intent data) {

@@ -109,18 +109,35 @@ function header(title, back) {
   </header>
   <div class="timebar" aria-label="الوقت المتبقي"><i id="time"></i></div>`;
 }
-const LOCK = '<button class="lock" id="lock" aria-label="للوالدين">🔒</button>';
+const LOCK = '<div class="doors"><button class="lock" id="lock" aria-label="للوالدين">🔒</button></div>';
 function paintTime() {
   const el = $('#time'); if (!el) return;
   el.style.width = Math.min(100, remaining() / (db.limit*60 + usage().extra) * 100) + '%';
 }
 /* قفل الوالدين: ضغطة مطولة ثم الرمز */
-function bindLock() {
-  const b = $('#lock'); let t;
+function hold(b, action) {
+  if (!b) return;
+  let t;
   const stop = () => { clearTimeout(t); b.classList.remove('holding'); };
-  b.onpointerdown = () => { b.classList.add('holding'); t = setTimeout(() => { stop(); askPin(() => go('parent', {tab:'videos'})); }, 1500); };
+  b.onpointerdown = () => { b.classList.add('holding'); t = setTimeout(() => { stop(); action(); }, 1500); };
   b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
   b.oncontextmenu = e => e.preventDefault();
+}
+/* زر 🚪 في كل الصفحات: ضغطة مطولة ثم البصمة (يظهر في نسخة APK فقط) */
+function exitWithFinger() {
+  if (current && yt && yt.pauseVideo) yt.pauseVideo();
+  save(); location.href = 'bio-exit';
+}
+function exitButton(id, parentEl) {
+  const b = document.createElement('button');
+  b.id = id; b.textContent = '🚪'; b.setAttribute('aria-label', 'خروج الوالدين بالبصمة');
+  parentEl.append(b); hold(b, exitWithFinger);
+}
+exitButton('bye', document.body);
+exitButton('pBye', $('#bar'));
+
+function bindLock() {
+  hold($('#lock'), () => askPin(() => go('parent', {tab:'videos'})));
 }
 
 function home() {
@@ -264,7 +281,7 @@ function makeFrame(src) {
 function parent() {
   const tab = view.tab || 'videos';
   const tabs = [['videos','الفيديوهات'],['sug','💡 مقترحة'],['cats','الأقسام'],['time','الوقت'],['log','السجل'],['more','إعدادات']];
-  $('#screen').innerHTML = `<header><h1>لوحة الوالدين</h1><button class="primary" id="exit">خروج</button></header>
+  $('#screen').innerHTML = `<header><h1>لوحة الوالدين</h1><button class="primary" id="exit">رجوع</button></header>
     <button class="danger" id="quit" style="display:none;width:100%;margin-bottom:14px">🚪 الخروج من التطبيق</button>
     <nav class="tabs">${tabs.map(([k,n]) => `<button data-tab="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</nav><div id="body"></div>`;
   $('#exit').onclick = () => go('home');
@@ -450,12 +467,26 @@ function landscape() {
   fullScreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
 }
 
+/* شريط الصور: يتنقل منه غيث بين الفيديوهات المعتمدة، ويبدأ بالقسم الذي دخله */
+const rail = document.createElement('div'); rail.id = 'rail'; $('#bar').before(rail);
+function drawRail(playing) {
+  const first = view.name === 'cat' ? view.id : null;
+  const rank = v => v.cat === first ? -1 : db.cats.findIndex(c => c.id === v.cat);
+  const list = db.videos.filter(v => v.local || navigator.onLine).sort((a, b) => rank(a) - rank(b));
+  const top = rail.scrollTop, left = rail.scrollLeft;
+  rail.hidden = list.length < 2;
+  rail.innerHTML = list.map(v => `<button data-id="${v.id}" class="${v.id === playing ? 'on' : ''}" aria-label="${esc(v.title)}"><img src="${thumbOf(v)}" alt=""></button>`).join('');
+  rail.scrollTop = top; rail.scrollLeft = left;
+  rail.querySelectorAll('button').forEach(b => b.onclick = () => { if (!current || current.id !== b.dataset.id) play(b.dataset.id); });
+}
+
 async function play(id) {
   if (remaining() <= 0) return render();
   const v = db.videos.find(x => x.id === id); if (!v) return;
   stopPlayer();
   const session = current = {id, title:v.title, state:-1};
   $('#player').hidden = false; $('#pToggle').textContent = '▶️';
+  drawRail(id);
   cover('<div class="emoji">⏳</div>');
   landscape();
   if (v.local) return playFile(session);
